@@ -65,6 +65,6 @@ Dry-run / simulate is the default. Programming voltage stays off unless explicit
 1. Prefer small crates and tests.
 2. New ECU support = profile in `ecu-db` + any family-specific checksum/seed-key + docs.
 3. Keep dry-run and mock paths working.
-4. Do not commit secrets or copyrighted calibration packs you do not have rights to redistribute.
+
 
 See [ROADMAP.md](ROADMAP.md) and the docs/ folder for more detail.
