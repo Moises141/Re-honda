@@ -1,0 +1,13 @@
+[package]
+name = "re-honda-ecu-db"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ECU definitions, seed/key algorithms, and profiles for Re:Honda"
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+re-honda-protocol = { path = "../protocol" }
+
+[dev-dependencies]
+pretty_assertions.workspace = true

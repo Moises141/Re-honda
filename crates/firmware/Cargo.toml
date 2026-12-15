@@ -1,0 +1,14 @@
+[package]
+name = "re-honda-firmware"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "RWD/BIN firmware loading, decryption, and validation for Re:Honda"
+
+[dependencies]
+flate2 = "1"
+re-honda-checksum = { path = "../checksum" }
+anyhow.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true
