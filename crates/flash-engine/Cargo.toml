@@ -1,0 +1,13 @@
+[package]
+name = "re-honda-flash-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Flash session orchestration for Re:Honda"
+
+[dependencies]
+re-honda-transport = { path = "../transport" }
+re-honda-protocol = { path = "../protocol" }
+re-honda-firmware = { path = "../firmware" }
+anyhow.workspace = true
+tracing.workspace = true

@@ -1,0 +1,23 @@
+[package]
+name = "re-honda-transport"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "J2534 / GS-USB / SLCAN adapter abstraction, raw CAN, and software ISO-TP for Re:Honda"
+
+[features]
+default = []
+hw-gs-usb = ["dep:gs_usb"]
+hw-slcan = ["dep:serialport"]
+hw = ["hw-gs-usb", "hw-slcan"]
+
+[dependencies]
+anyhow.workspace = true
+tracing.workspace = true
+serde = { workspace = true, features = ["derive"] }
+libloading = "0.8"
+gs_usb = { version = "0.1", optional = true }
+serialport = { version = "4", optional = true }
+
+[dev-dependencies]
+pretty_assertions.workspace = true

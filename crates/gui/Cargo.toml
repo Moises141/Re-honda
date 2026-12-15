@@ -1,0 +1,20 @@
+[package]
+name = "re-honda-gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "egui workshop UI for Re:Honda"
+
+[[bin]]
+name = "re-honda-gui"
+path = "src/main.rs"
+
+[dependencies]
+eframe = "0.28"
+egui = "0.28"
+re-honda-transport = { path = "../transport" }
+re-honda-protocol = { path = "../protocol" }
+re-honda-flash-engine = { path = "../flash-engine" }
+re-honda-firmware = { path = "../firmware" }
+re-honda-ecu-db = { path = "../ecu-db" }
+anyhow.workspace = true

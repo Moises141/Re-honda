@@ -1,0 +1,11 @@
+[package]
+name = "re-honda-simulator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "In-process ECU simulator for Re:Honda"
+
+[dependencies]
+re-honda-transport = { path = "../transport" }
+re-honda-protocol = { path = "../protocol" }
+anyhow.workspace = true
