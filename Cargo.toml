@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/transport",
+    "crates/protocol",
+    "crates/flash-engine",
+    "crates/firmware",
+    "crates/checksum",
+    "crates/ecu-db",
+    "crates/diagnostics",
+    "crates/simulator",
+    "crates/gui",
+    "crates/cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Moises141/Re-honda"
+authors = ["Re:Honda Contributors"]
+description = "Open-source Honda/Acura ECU reflash tool"

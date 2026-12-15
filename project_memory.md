@@ -1,0 +1,4 @@
+- User's vehicle: 2010 Honda Crosstour V6 3.5L (J35). ECU hardware family 37820-RBR-Axx. Software/calibration 37805-RBR family.
+- Bench ECM: Continental 37820-RBR-A55.
+- USB-CAN: Jhoinrch RH02 (gs_usb).
+- Primary development target remains SH7058; RBR is the personal stretch target.
