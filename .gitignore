@@ -27,6 +27,3 @@ dist/
 # Local config
 .env
 *.local
-
-# Calibrations and installer stay on this machine
-testdata/
