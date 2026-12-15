@@ -1,0 +1,19 @@
+[package]
+name = "re-honda-flash-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "High-level reflash orchestration and state machine for Re:Honda"
+
+[dependencies]
+re-honda-transport = { path = "../transport" }
+re-honda-protocol = { path = "../protocol" }
+re-honda-firmware = { path = "../firmware" }
+re-honda-ecu-db = { path = "../ecu-db" }
+anyhow.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+re-honda-transport = { path = "../transport" }
+re-honda-simulator = { path = "../simulator" }

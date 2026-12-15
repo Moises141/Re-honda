@@ -1,0 +1,23 @@
+[package]
+name = "re-honda-transport"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "J2534 adapter abstraction, raw CAN, and software ISO-TP for Re:Honda"
+
+[features]
+default = []
+# Hardware feature gate for gs_usb.rs; add `gs_usb = { version = "0.1", optional = true }`
+# and set `hw-gs-usb = ["dep:gs_usb"]` when crates.io/libusb is available.
+hw-gs-usb = []
+hw-slcan = []
+
+[dependencies]
+anyhow.workspace = true
+
+tracing.workspace = true
+serde = { workspace = true, features = ["derive"] }
+libloading = "0.8"
+
+[dev-dependencies]
+pretty_assertions.workspace = true

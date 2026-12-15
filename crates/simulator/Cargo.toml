@@ -1,0 +1,16 @@
+[package]
+name = "re-honda-simulator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Software ECU simulator for safe testing of Re:Honda"
+
+[dependencies]
+re-honda-transport = { path = "../transport" }
+re-honda-protocol = { path = "../protocol" }
+anyhow.workspace = true
+
+tracing.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true

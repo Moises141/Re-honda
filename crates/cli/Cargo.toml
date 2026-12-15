@@ -1,0 +1,26 @@
+[package]
+name = "re-honda"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Command-line interface for Re:Honda — open-source Honda/Acura ECU reflash tool"
+authors.workspace = true
+
+[[bin]]
+name = "re-honda"
+path = "src/main.rs"
+
+[dependencies]
+re-honda-transport = { path = "../transport" }
+re-honda-protocol = { path = "../protocol" }
+re-honda-flash-engine = { path = "../flash-engine" }
+re-honda-firmware = { path = "../firmware" }
+re-honda-checksum = { path = "../checksum" }
+re-honda-ecu-db = { path = "../ecu-db" }
+re-honda-diagnostics = { path = "../diagnostics" }
+re-honda-simulator = { path = "../simulator" }
+
+anyhow.workspace = true
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

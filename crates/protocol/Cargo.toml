@@ -1,0 +1,14 @@
+[package]
+name = "re-honda-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "UDS protocol layer and Security Access for Re:Honda"
+
+[dependencies]
+re-honda-transport = { path = "../transport" }
+anyhow.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true

@@ -1,0 +1,2 @@
+- User's vehicle: 2010 Honda Crosstour V6 3.5L (J35). ECU hardware family 37820-RBR-Axx (e.g. 37820-RBR-A57 FWD, 37820-RBR-A07 AWD). Software/calibration expected in 37805-RBR family. Currently unsupported. [2026-12-04]
+- Re:Honda primary development target: SH7058 1 MB platform (widely available public RWD/BIN files via bouletmarc/HondaCalibFiles and related sources). Used to refine all components before adding Crosstour RBR support. [2026-12-04]
