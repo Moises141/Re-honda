@@ -1,10 +1,11 @@
 //! Frame capture / sniff helpers for debugging live sessions.
 //!
-//! Wraps any CanTransport and records TX/RX frames so CLI/GUI can dump a session or stream a live sniff.
+//! Wraps any [`CanTransport`] and records TX/RX frames so CLI/GUI can dump a
+//! session or stream a live sniff.
 
 use super::{CanFilter, CanFrame, CanTransport, ChannelConfig, Result};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Direction of a captured frame relative to the host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,9 +40,9 @@ pub struct FrameLog {
 #[derive(Default)]
 struct FrameLogInner {
     frames: Vec<CapturedFrame>,
-    #[allow(dead_code)]
     capacity: usize,
     started: Option<Instant>,
+    cursor: usize,
 }
 
 impl FrameLog {
@@ -51,6 +52,7 @@ impl FrameLog {
                 frames: Vec::new(),
                 capacity,
                 started: None,
+                cursor: 0,
             })),
         }
     }
@@ -63,10 +65,38 @@ impl FrameLog {
         self.inner.lock().unwrap().frames.clone()
     }
 
+    /// Frames appended since the last drain. Safe to call from the UI thread.
+    pub fn drain_new(&self) -> Vec<CapturedFrame> {
+        let mut g = self.inner.lock().unwrap();
+        if g.cursor >= g.frames.len() {
+            return Vec::new();
+        }
+        let out = g.frames[g.cursor..].to_vec();
+        g.cursor = g.frames.len();
+        out
+    }
+
     pub fn clear(&self) {
         let mut g = self.inner.lock().unwrap();
         g.frames.clear();
         g.started = None;
+        g.cursor = 0;
+    }
+
+    fn record(&self, direction: FrameDirection, frame: CanFrame) {
+        let mut g = self.inner.lock().unwrap();
+        let started = g.started.get_or_insert_with(Instant::now);
+        let t_ms = started.elapsed().as_millis() as u64;
+        g.frames.push(CapturedFrame {
+            direction,
+            t_ms,
+            frame,
+        });
+        if g.capacity > 0 && g.frames.len() > g.capacity {
+            let drop_n = g.frames.len() - g.capacity;
+            g.frames.drain(0..drop_n);
+            g.cursor = g.cursor.saturating_sub(drop_n);
+        }
     }
 }
 
@@ -100,12 +130,16 @@ impl<T: CanTransport> CanTransport for CapturingTransport<T> {
     fn send(&mut self, frame: &CanFrame) -> Result<()> {
         let r = self.inner.send(frame);
         if r.is_ok() {
-            // record omitted in this summary push; full version keeps timestamps
+            self.log.record(FrameDirection::Tx, frame.clone());
         }
         r
     }
     fn receive(&mut self, timeout_ms: u32) -> Result<Option<CanFrame>> {
-        self.inner.receive(timeout_ms)
+        let got = self.inner.receive(timeout_ms)?;
+        if let Some(frame) = &got {
+            self.log.record(FrameDirection::Rx, frame.clone());
+        }
+        Ok(got)
     }
     fn set_filters(&mut self, filters: &[CanFilter]) -> Result<()> {
         self.inner.set_filters(filters)
@@ -121,7 +155,16 @@ impl<T: CanTransport> CanTransport for CapturingTransport<T> {
     }
 }
 
-/// Sniff for a fixed duration (placeholder).
-pub fn sniff_for<T: CanTransport>(_t: &mut T, _dur: std::time::Duration) -> Result<Vec<CapturedFrame>> {
-    Ok(vec![])
+/// Receive frames for `dur` and return them. Does not send.
+pub fn sniff_for<T: CanTransport>(transport: &mut T, dur: Duration) -> Result<Vec<CapturedFrame>> {
+    let log = FrameLog::unlimited();
+    let deadline = Instant::now() + dur;
+    while Instant::now() < deadline {
+        let left = deadline.saturating_duration_since(Instant::now());
+        match transport.receive(left.as_millis() as u32)? {
+            Some(frame) => log.record(FrameDirection::Rx, frame),
+            None => break,
+        }
+    }
+    Ok(log.frames())
 }
