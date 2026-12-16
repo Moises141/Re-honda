@@ -78,6 +78,11 @@ pub struct SnifferState {
     pub show_uds: bool,
     pub filter: String,
     pub status: String,
+    pub adapter: String,
+    pub seconds: u32,
+    pub live: bool,
+    pub auto_export: bool,
+    pub export_path: String,
 }
 
 impl Default for SnifferState {
@@ -88,7 +93,12 @@ impl Default for SnifferState {
             changing_only: false,
             show_uds: true,
             filter: String::new(),
-            status: "Sniffer ready. Load a CSV or use sample frames.".into(),
+            status: "Sniffer ready. Start live, load CSV, or use sample frames.".into(),
+            adapter: "socketcan:can0".into(),
+            seconds: 5,
+            live: false,
+            auto_export: false,
+            export_path: "sniff.csv".into(),
         };
         s.load_sample();
         s
@@ -99,6 +109,32 @@ impl SnifferState {
     pub fn clear(&mut self) {
         self.frames.clear();
         self.status = "Cleared.".into();
+    }
+
+    /// Append one frame from a live or simulated sniff.
+    pub fn append_live(&mut self, t_ms: u64, tx: bool, id: u32, extended: bool, data: Vec<u8>) {
+        self.frames.push(SniffFrame {
+            t_ms,
+            direction: if tx { FrameDir::Tx } else { FrameDir::Rx },
+            id,
+            extended,
+            data,
+        });
+        if self.frames.len() > 5000 {
+            let drop_n = self.frames.len() - 5000;
+            self.frames.drain(0..drop_n);
+        }
+        self.status = format!("Live · {} frames", self.frames.len());
+    }
+
+    pub fn maybe_auto_export(&mut self) {
+        if !self.auto_export || self.export_path.trim().is_empty() {
+            return;
+        }
+        match self.save_csv(Path::new(&self.export_path)) {
+            Ok(()) => self.status = format!("Exported {} frames to {}", self.frames.len(), self.export_path),
+            Err(e) => self.status = format!("Auto-export failed: {e}"),
+        }
     }
 
     pub fn load_sample(&mut self) {
@@ -331,6 +367,13 @@ pub fn show_sniffer(ui: &mut Ui, p: &WorkshopPalette, state: &mut SnifferState) 
                 .hint_text("ID, hex, or service")
                 .desired_width(160.0),
         );
+        ui.separator();
+        ui.label("Adapter");
+        ui.add(egui::TextEdit::singleline(&mut state.adapter).desired_width(140.0));
+        ui.label("Sec");
+        ui.add(egui::DragValue::new(&mut state.seconds).range(1..=60));
+        ui.checkbox(&mut state.auto_export, "Auto-export");
+        ui.add(egui::TextEdit::singleline(&mut state.export_path).desired_width(120.0));
         if ui.button("Sample").clicked() {
             state.load_sample();
         }
