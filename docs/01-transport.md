@@ -111,27 +111,30 @@ cargo test -p re-honda-transport
 
 ---
 
+## SocketCAN
+
+`transport::socketcan` is the Linux network-interface backend (`can0`, `vcan0`, `slcan0`). It sends classic CAN 2.0 frames. Software ISO-TP stays in-process. The interface bitrate is configured with `ip link`, not by this crate. Battery voltage and pin 12 are not available on this path.
+
+```bash
+re-honda probe --simulate=false --adapter socketcan:can0 --unlock
+re-honda probe --simulate=false --adapter vcan0
+```
+
+On Windows and macOS the same spec parses, and `open` returns an error naming Linux.
+
 ## Future Work
 
-- Real GODIAG / J2534 backend
-- Tactrix OpenPort backend
+- Bench-test J2534 and SocketCAN (probe and unlock only)
+- Turn on `hw-gs-usb` so the GS-USB code talks to a real dongle
+- Replace the SLCAN stub with a serial driver
+- Tactrix OpenPort quirks beyond generic PassThru
 - Automatic adapter detection
 - Optional extended addressing support
 - More sophisticated WAIT / STmin handling
 
 ---
 
-**Status:** Software ISO-TP core is implemented and unit-tested with the mock transport. Real adapter backends still to come.
-
-
-## J2534 scaffold
-
-`transport::j2534` provides:
-
-- `list_adapters` / `resolve_adapter` / `AdapterInfo`
-- `J2534Transport` implementing `CanTransport` (load path recorded; open/send not fully bound yet)
-
-Safe default remains mock / simulator until PassThru symbols are wired.
+**Status:** Software ISO-TP is unit-tested on the mock transport. J2534 and SocketCAN implement `CanTransport` and are selectable from `re-honda probe`. Both are untested on hardware. Simulate remains the default. GS-USB returns "not compiled in" until its feature links the device crate. SLCAN is a stub.
 
 
 ## J2534 live path

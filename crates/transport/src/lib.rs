@@ -151,10 +151,12 @@ pub mod isotp;
 pub mod j2534;
 pub mod mock;
 pub mod slcan;
+pub mod socketcan;
 
 pub use gs_usb::{GsUsbDeviceInfo, GsUsbTransport};
 pub use isotp::{IsoTp, IsoTpConfig};
 pub use j2534::{list_adapters, parse_reg_query, resolve_adapter, status_name, AdapterInfo, J2534Transport};
+pub use socketcan::{is_socketcan_spec, SocketCanTransport};
 
 #[cfg(test)]
 mod tests {

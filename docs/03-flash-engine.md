@@ -44,11 +44,11 @@ Idle → Connected → SessionExtended → SecurityUnlocked
 # Unlock only against mock ECU
 re-honda flash path/to/37805-R40-A170-M1.rwd.gz --dry-run
 
-# Full download sequence on MOCK (first 4 KiB if image is large)
+# Full download sequence on the simulator (capped at the first 1024 bytes when the image is larger)
 re-honda flash path/to/file.rwd.gz
 ```
 
-Live J2534 path is not wired yet — the CLI always uses `MockTransport` for now.
+`re-honda flash` and `re-honda backup` still use `EcuSimulator`. Live J2534 and SocketCAN are wired for `probe --simulate=false` only.
 
 ## Status
 
@@ -58,10 +58,24 @@ Live J2534 path is not wired yet — the CLI always uses `MockTransport` for now
 | Safety gates (voltage, dry-run) | Done |
 | Unlock via ecu-db algorithms | Done |
 | RequestDownload / TransferData / Exit | Done (UDS scaffolding) |
-| Erase routine 0x31 FF00 | Done (start + poll) |
-| Post-transfer check 0x31 FF01 | Done |
+| Erase routine 0x31 FF00 | Done; success is status `0x00` only |
+| Post-transfer check 0x31 FF01 | Done; success is status `0x00` only |
 | Stock backup (RequestUpload) | Done |
 | CLI `backup` + `flash --backup` | Done |
-| Real adapter | Not yet |
+| Live probe (J2534 or SocketCAN) | Wired; not bench-tested |
+| Live backup / flash | Not yet |
 | Full 1 MB transfer on mock without truncation | Later (streaming FC) |
 
+
+## Routine status handling
+
+Erase (`FF00`) and dependency check (`FF01`) succeed only when the ECU echoes the
+routine type and ID and returns status `0x00`.
+
+- Erase keeps polling on `0x01` or `0x21`, waiting between polls.
+- Any other status, a missing status, or NRC `0x24` is an error.
+- A failed erase stops the sequence before RequestDownload.
+
+These status values are assumptions until confirmed from a real ECU log or a
+trusted reference. If hardware reports success differently, this code will stop
+rather than continue.

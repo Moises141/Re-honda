@@ -20,9 +20,11 @@ Stateful software ECU for tests and GUI/CLI simulate mode without hardware.
 
 Logic adapted from the earlier `honda-reflash` `SimEcu` port.
 
+CLI and GUI simulate mode use this simulator for probe, backup, and flash.
+
 ## Not yet
 
-- CLI/GUI fully switched off hand-queued `MockTransport` to this simulator
-- Scriptable NRC profiles beyond built-in erase pending
-- Log replay
+- Full-size image transfer without a size cap
+- Scriptable NRC profiles beyond the built-in erase pending response
+- CAN log replay
 

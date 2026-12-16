@@ -104,7 +104,7 @@ enum Commands {
         #[arg(long, default_value_t = true)]
         simulate: bool,
 
-        /// J2534 library path or adapter name (live mode)
+        /// J2534 library, or a SocketCAN interface (`socketcan:can0`, `can0`, `vcan0`)
         #[arg(long)]
         adapter: Option<String>,
     },
@@ -413,6 +413,7 @@ fn cmd_adapters() -> Result<()> {
         println!("No J2534 adapters discovered.");
         println!("On Windows, drivers register under PassThruSupport.04.04.");
         println!("You can still pass a full DLL path: --adapter C:\\path\\to\\driver.dll");
+        println!("On Linux, SocketCAN is selected with --adapter socketcan:can0 (or vcan0).");
         return Ok(());
     }
     println!("Installed J2534 adapters:\n");
@@ -440,7 +441,9 @@ fn cmd_probe(
     use re_honda_ecu_db::find_by_part_number;
     use re_honda_protocol::{honda_request_id, honda_response_id, SecurityLevel};
     use re_honda_simulator::{EcuSimulator, SimConfig};
-    use re_honda_transport::{CanFilter, CanTransport, ChannelConfig, J2534Transport};
+    use re_honda_transport::{
+        is_socketcan_spec, CanFilter, CanTransport, ChannelConfig, J2534Transport, SocketCanTransport,
+    };
 
     let mut ecu_address = parse_u8(ecu_address_str)?;
     let mut seed_key_id = algo_override.unwrap_or("honda_algo1").to_string();
@@ -471,10 +474,14 @@ fn cmd_probe(
     let req_id = honda_request_id(ecu_address);
     let resp_id = honda_response_id(ecu_address);
     let live = !simulate;
+    let adapter_spec = adapter.unwrap_or("");
+    let use_socketcan = live && is_socketcan_spec(adapter_spec);
 
     println!(
         "Mode       : {}",
-        if live {
+        if use_socketcan {
+            "LIVE (SocketCAN)"
+        } else if live {
             "LIVE (J2534)"
         } else {
             "SIMULATE (EcuSimulator)"
@@ -497,29 +504,65 @@ fn cmd_probe(
     };
 
     if live {
-        let spec = adapter.unwrap_or("");
-        println!("Adapter    : {}", if spec.is_empty() { "(auto)" } else { spec });
-        let mut bus = J2534Transport::open_adapter(spec)
-            .map_err(|e| anyhow::anyhow!("J2534 open_adapter: {e}"))?;
-        if let Some(path) = bus.library_path() {
-            println!("Library    : {}", path.display());
-        }
-        bus.open(&channel)
-            .map_err(|e| anyhow::anyhow!("J2534 channel open: {e}"))?;
-        let _ = bus.set_filters(&[CanFilter {
+        println!(
+            "Adapter    : {}",
+            if adapter_spec.is_empty() {
+                "(auto)"
+            } else {
+                adapter_spec
+            }
+        );
+        let response_filter = [CanFilter {
             id: resp_id,
             mask: 0x1FFF_FFFF,
             is_extended: true,
-        }]);
-        match bus.read_battery_voltage() {
-            Ok(v) => println!("Battery    : {v:.1} V"),
-            Err(e) => println!("Battery    : (unavailable: {e})"),
-        }
+        }];
         println!();
         println!("⚠  LIVE PROBE — session/unlock only. No erase or write.");
         println!();
-        run_probe_on_bus(&mut bus, ecu_address, do_unlock, programming, level, &seed_key_id)?;
-        let _ = bus.close();
+        if use_socketcan {
+            let mut bus = SocketCanTransport::open_spec(adapter_spec)
+                .map_err(|e| anyhow::anyhow!("SocketCAN open_spec: {e}"))?;
+            println!("Interface  : {}", bus.iface());
+            bus.open(&channel)
+                .map_err(|e| anyhow::anyhow!("SocketCAN open: {e}"))?;
+            let _ = bus.set_filters(&response_filter);
+            match bus.read_battery_voltage() {
+                Ok(v) => println!("Battery    : {v:.1} V"),
+                Err(e) => println!("Battery    : (unavailable: {e})"),
+            }
+            run_probe_on_bus(
+                &mut bus,
+                ecu_address,
+                do_unlock,
+                programming,
+                level,
+                &seed_key_id,
+            )?;
+            let _ = bus.close();
+        } else {
+            let mut bus = J2534Transport::open_adapter(adapter_spec)
+                .map_err(|e| anyhow::anyhow!("J2534 open_adapter: {e}"))?;
+            if let Some(path) = bus.library_path() {
+                println!("Library    : {}", path.display());
+            }
+            bus.open(&channel)
+                .map_err(|e| anyhow::anyhow!("J2534 channel open: {e}"))?;
+            let _ = bus.set_filters(&response_filter);
+            match bus.read_battery_voltage() {
+                Ok(v) => println!("Battery    : {v:.1} V"),
+                Err(e) => println!("Battery    : (unavailable: {e})"),
+            }
+            run_probe_on_bus(
+                &mut bus,
+                ecu_address,
+                do_unlock,
+                programming,
+                level,
+                &seed_key_id,
+            )?;
+            let _ = bus.close();
+        }
         return Ok(());
     }
 

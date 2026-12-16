@@ -50,10 +50,10 @@ Helpers: `honda_request_id(xx)`, `honda_response_id(xx)`.
 | Tester Present | 0x3E | Done |
 | Security Access | 0x27 | Done (pluggable seed/key) |
 | Read Data By Identifier | 0x22 | Done |
-| Request Download | 0x34 | Scaffolding |
-| Transfer Data | 0x36 | Scaffolding |
-| Request Transfer Exit | 0x37 | Scaffolding |
-| Routine Control | 0x31 | Not yet |
+| Request Download | 0x34 | Done (simulator; not bench-tested) |
+| Transfer Data | 0x36 | Done (simulator; not bench-tested) |
+| Request Transfer Exit | 0x37 | Done (simulator; not bench-tested) |
+| Routine Control | 0x31 | Done; erase and dependency check require status `0x00` |
 
 NRC 0x78 (response pending) is handled automatically with retries.
 
@@ -91,7 +91,7 @@ Levels:
 - `Level01` (0x01/0x02) — typical for .rwd write
 - `Level41` (0x41/0x42) — full ROM on some older ECUs
 
-Concrete algorithms will live in `ecu-db` once we extract them from public sources / RWD security-key tables.
+`HondaAlgo1` and the Level41 tables live in `ecu-db`. They are not confirmed against a vehicle.
 
 ---
 
@@ -103,9 +103,10 @@ Concrete algorithms will live in `ecu-db` once we extract them from public sourc
 | Session / TesterPresent / RDBI | Done |
 | Security Access flow | Done |
 | NRC handling + 0x78 | Done |
-| Download sequence API | Scaffolding |
-| Real seed/key algorithms | Next (ecu-db) |
-| Hardware integration test | Later |
+| Download / upload sequence API | Done on the simulator |
+| Seed/key algorithms | HondaAlgo1 and Level41 in ecu-db; not hardware-verified |
+| Erase / dependency status `0x00` | Required; not confirmed on a real ECU |
+| Hardware integration test | Not started |
 
 
 

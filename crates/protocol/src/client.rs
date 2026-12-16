@@ -388,7 +388,7 @@ impl<'a, T: CanTransport + ?Sized> UdsClient<'a, T> {
         &mut self,
         routine_id: u16,
         max_polls: u32,
-        poll_delay_hint_ms: u32,
+        poll_delay_ms: u32,
     ) -> Result<()> {
         info!(
             routine_id = format_args!("0x{routine_id:04X}"),
@@ -397,33 +397,27 @@ impl<'a, T: CanTransport + ?Sized> UdsClient<'a, T> {
         );
         let _ = self.start_routine(routine_id, &[])?;
 
-        // Poll for completion. Status record conventions vary; we treat
-        // an empty or zero status as "still running", and NRC 0x24 / finished
-        // positive with non-pending as done. Pending (0x78) is handled by request().
+        // Only an explicit success byte counts. Anything unrecognised is a
+        // failure, because writing after a bad erase can brick the ECU.
         for attempt in 1..=max_polls {
-            match self.request_routine_results(routine_id) {
-                Ok(status) => {
-                    // Common pattern: last byte 0x00 = OK finished
-                    let done = status.is_empty()
-                        || status.iter().any(|&b| b == 0x00)
-                        || status.last() == Some(&0x00);
-                    // If status is explicitly "in progress" markers, keep going
-                    let in_progress = status.last() == Some(&0x01)
-                        || status.last() == Some(&0x21);
-                    if done && !in_progress {
-                        info!(attempt, status = format_args!("{status:02X?}"), "erase complete");
-                        return Ok(());
-                    }
-                    debug!(attempt, status = format_args!("{status:02X?}"), "erase in progress");
-                }
-                Err(ProtocolError::NegativeResponse { code: 0x24, .. }) => {
-                    // requestSequenceError can mean routine already finished
-                    info!(attempt, "NRC 0x24 — treating erase as finished");
+            let resp = self.request_routine_results(routine_id)?;
+            match routine_status(&resp, RoutineType::RequestResults, routine_id)? {
+                ROUTINE_OK => {
+                    info!(attempt, "erase complete");
                     return Ok(());
                 }
-                Err(e) => return Err(e),
+                0x01 | 0x21 => {
+                    debug!(attempt, "erase in progress");
+                    std::thread::sleep(std::time::Duration::from_millis(u64::from(
+                        poll_delay_ms,
+                    )));
+                }
+                other => {
+                    return Err(ProtocolError::Other(format!(
+                        "erase routine 0x{routine_id:04X} failed with status 0x{other:02X}"
+                    )));
+                }
             }
-            let _ = poll_delay_hint_ms; // real delay is transport-side; mock is instant
         }
         Err(ProtocolError::Other(format!(
             "erase routine 0x{routine_id:04X} did not complete within {max_polls} polls"
@@ -436,7 +430,13 @@ impl<'a, T: CanTransport + ?Sized> UdsClient<'a, T> {
             routine_id = format_args!("0x{routine_id:04X}"),
             "programming dependencies check"
         );
-        self.start_routine(routine_id, &[])
+        let resp = self.start_routine(routine_id, &[])?;
+        match routine_status(&resp, RoutineType::Start, routine_id)? {
+            ROUTINE_OK => Ok(resp),
+            other => Err(ProtocolError::Other(format!(
+                "dependency check 0x{routine_id:04X} failed with status 0x{other:02X}"
+            ))),
+        }
     }
 
     // ------------------------------------------------------------------
@@ -543,6 +543,20 @@ impl<'a, T: CanTransport + ?Sized> UdsClient<'a, T> {
 
     pub fn response_can_id(&self) -> u32 {
         self.rx_id
+    }
+}
+
+/// Status byte treated as success. Not yet confirmed on real hardware.
+const ROUTINE_OK: u8 = 0x00;
+
+/// Check the routineType / routineId echo and return the first status byte.
+fn routine_status(resp: &[u8], kind: RoutineType, routine_id: u16) -> Result<u8> {
+    let [hi, lo] = routine_id.to_be_bytes();
+    match resp {
+        [k, h, l, status, ..] if *k == kind.as_byte() && *h == hi && *l == lo => Ok(*status),
+        _ => Err(ProtocolError::UnexpectedResponse(format!(
+            "bad routine response: {resp:02X?}"
+        ))),
     }
 }
 

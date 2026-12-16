@@ -1,6 +1,6 @@
 # Re:Honda — Roadmap & TODO
 
-Last updated: 2026-12-04
+Last updated: 2026-12-16
 
 This document is the project memory for **what we already built** and **what comes next**. Check items off as they land; add new ones when scope grows.
 
@@ -11,7 +11,7 @@ This document is the project memory for **what we already built** and **what com
 ### Foundations
 
 - [x] Rust workspace with separate crates (transport, protocol, flash-engine, firmware, checksum, ecu-db, diagnostics, simulator, cli, gui)
-- [x] Component docs under `docs/01`–`10`
+- [x] Component docs under `docs/01`–`12`
 - [x] Project rename and open-source framing (unsupported Hondas, free to edit)
 
 ### Transport
@@ -19,8 +19,10 @@ This document is the project memory for **what we already built** and **what com
 - [x] `CanTransport` trait + `CanFrame` / `ChannelConfig`
 - [x] **Software ISO-TP** (single-frame, multi-frame, flow control)
 - [x] `MockTransport` for hardware-free tests and GUI/CLI simulate mode
-- [ ] Real **J2534 / PassThru** (and/or raw SocketCAN) backend
-- [ ] Battery voltage and pin-12 control on real adapters
+- [x] **J2534 / PassThru** backend (CLI probe; bench validation pending)
+- [x] **SocketCAN** backend (Linux CLI probe; bench validation pending)
+- [ ] GS-USB live link (`hw-gs-usb` does not pull the device crate yet) and a real SLCAN driver (stub only)
+- [ ] Battery voltage on real adapters (J2534 pin-12 exists and stays off unless requested; SocketCAN has no pin 12)
 
 ### Protocol (UDS)
 
@@ -31,11 +33,11 @@ This document is the project memory for **what we already built** and **what com
 - [x] ReadDataByIdentifier (`0x22`)
 - [x] RequestDownload / TransferData / TransferExit (`0x34` / `0x36` / `0x37`)
 - [x] RequestUpload + upload TransferData (`0x35` / `0x36`) for backup reads
-- [x] RoutineControl (`0x31`) — erase helper + dependency check helper
+- [x] RoutineControl (`0x31`) — erase and dependency check succeed only on status `0x00` (not confirmed on a real ECU)
 - [x] NRC handling including `0x78` responsePending retries
 - [x] Honda CAN ID helpers from RWD ecu_address byte (`0x18DAXXF1` / `0x18DAF1XX`)
 - [ ] Honda-specific routine IDs verified on more families
-- [ ] Robust multi-frame RDBI for long DIDs (VIN, etc.)
+- [x] Multi-frame RDBI path used by VIN and calibration-id reads (simulator tests; not bench-tested)
 
 ### Firmware & checksum
 
@@ -73,7 +75,8 @@ This document is the project memory for **what we already built** and **what com
 
 - [x] `info`, `ecus`, `validate`, `checksum`, `probe`, `backup`, `flash`, `selftest`
 - [x] Probe with unlock; backup to path; flash `--dry-run` / `--backup`
-- [ ] `probe` / `flash` against live adapter once transport exists
+- [x] `probe --simulate=false` against J2534 or SocketCAN (no erase or write)
+- [ ] `backup` / `flash` against a live adapter (still the in-process simulator)
 - [ ] Structured log export (JSON/CSV) for bug reports
 
 ### GUI (egui)
@@ -81,7 +84,7 @@ This document is the project memory for **what we already built** and **what com
 - [x] Dark + light workshop palette (Stitch-aligned tokens)
 - [x] Shell: top safety chrome, mode rail, stage, log strip
 - [x] Modes: Probe, Backup, Validate, Flash, ECU database, Logs
-- [x] Wired to library APIs through `session.rs` + mock
+- [x] Wired to library APIs through `session.rs` and `EcuSimulator`
 - [x] File pickers for firmware and backup paths
 - [ ] Native confirm modal for live erase (default No)
 - [ ] Live adapter picker
@@ -91,20 +94,22 @@ This document is the project memory for **what we already built** and **what com
 
 - [x] Unit tests for ISO-TP, checksum, UDS client, flash dry-run / download, GUI session helpers (as exercised in crates)
 - [x] Public R40 samples as development target
-- [ ] CI (`cargo test` / `clippy`) on GitHub Actions
+- [x] GitHub Actions `cargo test --workspace` on Linux and Windows
+- [x] SHA-256 manifest for the three reference `.rwd` files (`docs/12-calibration-files.md`)
+- [ ] Clippy and rustfmt in CI
 - [ ] Recorded CAN log replay in simulator
 
 ---
 
 ## Near-term TODO (priority order)
 
-1. **J2534 transport backend** — implement `CanTransport` for a common PassThru DLL/so; keep mock as default.
-2. **End-to-end dry-run on a real car** — probe + unlock only; no erase until logs look clean.
-3. **CI** — format, clippy, test on every push.
-4. **Simulator depth** — stateful mock that answers UDS without pre-queued frames.
-5. **Crosstour RBR research** — dump/profile collection; fill ecu-db; no guess-flashing.
-6. **GUI polish** — confirm dialog, non-blocking flash progress, export log button.
-7. **Documentation for contributors** — “add an ECU profile” how-to.
+1. **J2534 and SocketCAN bench validation** — probe + unlock only on a harness. Keep simulate as the default.
+2. **Confirm routine status `0x00`** from a real ECU log before any erase.
+3. **Live backup / flash** — only after the probe logs are clean. RBR images stay unsupported.
+4. **Clippy and rustfmt** in CI.
+5. **Full-size simulator transfers** and negative-response recovery tests.
+6. **GUI** — confirm dialog (default No), non-blocking progress, live adapter picker.
+7. **GS-USB and SLCAN** — enable the real device backends.
 
 ---
 
@@ -112,7 +117,7 @@ This document is the project memory for **what we already built** and **what com
 
 - Full flash on SH7058 with stock backup + verify readback  
 - More seed/key algorithms from public research (documented sources only)  
-- Diagnostics: VIN, DTCs, basic live data  
+- Diagnostics beyond VIN and calibration ID: DTCs and basic live data  
 - Optional headless automation API (same crates, no GUI)
 
 ## Long-term
@@ -127,7 +132,7 @@ This document is the project memory for **what we already built** and **what com
 
 - Supporting every Honda ever made in v0.x  
 - Replacing commercial OEM tooling for dealership workflows  
-- Shipping copyrighted calibration files inside the repo  
+- Treating the `testdata/` RWD files as certified Honda releases (see `docs/12-calibration-files.md`)  
 
 ---
 

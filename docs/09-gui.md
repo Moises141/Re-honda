@@ -6,7 +6,7 @@
 ## Purpose
 
 Thin client over the library crates. Probe / Backup / Flash call real APIs
-(`UdsClient`, `FlashSession`, `Firmware`) through **MockTransport** until J2534 exists.
+(`UdsClient`, `FlashSession`, `Firmware`) through **EcuSimulator**. There is no live adapter picker yet.
 
 ## Wired flows
 
@@ -28,5 +28,5 @@ cargo run -p re-honda-gui
 
 - Simulate / Dry-Run default  
 - Flash dry-run default (unlock only)  
-- Pin-12 always shown OFF in chrome until live path exists  
+- Pin-12 stays off in the chrome. Live erase still has no confirm dialog.  
 

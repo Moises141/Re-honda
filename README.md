@@ -14,9 +14,9 @@ We prioritize correctness and safety over feature count, full transparency (log 
 
 ## Status (2026-12)
 
-Early but usable **foundations** are in place. You can parse real public SH7058 RWD files, verify checksums, exercise UDS over software ISO-TP on a mock bus, run probe / backup / flash sequences from the **CLI** or **egui GUI**, and look up built-in ECU profiles.
+You can parse SH7058 RWD files, verify checksums, run UDS over software ISO-TP, and exercise probe, backup, and flash from the CLI or egui GUI. Simulate / dry-run is still the default.
 
-**Live J2534 flashing is not shipped yet.** All interactive flows default to **Simulate / Dry-Run** against an in-process mock ECU.
+Live **probe** can use a J2534 PassThru library or, on Linux, a SocketCAN interface. Neither path has been tested on a vehicle. Backup and flash still run against the in-process simulator. Erase and the dependency check accept only an explicit routine status of `0x00`.
 
 Primary development target: **Renesas SH7058 (1 MB)** using public calibrations (e.g. `37805-R40-*`).  
 Personal / stretch target: **2010 Crosstour 3.5 V6** (`37820-RBR` / `37805-RBR` family) — still unsupported; profiles are placeholders.
@@ -33,13 +33,15 @@ Personal / stretch target: **2010 Crosstour 3.5 V6** (`37820-RBR` / `37805-RBR` 
 | RWD 0x5A parse + 3-byte cipher decrypt | Yes (real R40 files) |
 | SH7058 mod-256 checksum @ 0x8400 | Yes (verified residual 0 on public images) |
 | Flash state machine + dry-run | Yes |
-| Erase routine scaffolding (0x31 FF00) + post-check (FF01) | Yes (mock) |
+| Erase (`0x31 FF00`) + dependency check (`FF01`) | Yes; success is status `0x00` only |
 | Stock backup before erase (RequestUpload) | Yes (mock) |
 | Seed/key pluggable algos + ecu-db profiles | Yes (HondaAlgo1, Level41 tables) |
 | CLI (`re-honda`) | Yes |
 | GUI (`re-honda-gui`, egui, dark/light) | Yes (wired to same library APIs) |
-| Real J2534 / PassThru adapter | **Not yet** |
-| Crosstour RBR full support | **Not yet** |
+| J2534 / PassThru | CLI probe; **untested on hardware** |
+| SocketCAN | CLI probe on Linux (`can0`, `vcan0`); **untested on hardware** |
+| GS-USB / SLCAN | In tree; live open is not enabled yet |
+| Crosstour RBR full support | **Not yet** (do not flash RBR images) |
 
 ---
 
@@ -48,7 +50,7 @@ Personal / stretch target: **2010 Crosstour 3.5 V6** (`37820-RBR` / `37805-RBR` 
 ```
 re-honda/
 ├── crates/
-│   ├── transport/       # CAN abstraction, software ISO-TP, mock adapter
+│   ├── transport/       # CAN, ISO-TP, mock, J2534, SocketCAN
 │   ├── protocol/        # UDS + security access
 │   ├── flash-engine/    # Session orchestration, backup, erase, download
 │   ├── firmware/        # RWD/BIN load, decrypt, validate
@@ -59,7 +61,7 @@ re-honda/
 │   ├── cli/             # `re-honda` binary
 │   └── gui/             # `re-honda-gui` (egui thin client)
 ├── docs/                # Per-crate design notes
-├── testdata/            # Public RWD samples (when present)
+├── testdata/            # RWD samples used by development (see docs/12)
 ├── ROADMAP.md           # Achievements + TODO
 └── README.md
 ```
@@ -80,6 +82,10 @@ cargo run -p re-honda -- validate path/to/37805-R40-A170-M1.rwd.gz
 cargo run -p re-honda -- flash path/to/file.rwd.gz --dry-run
 cargo run -p re-honda -- flash path/to/file.rwd.gz --backup backups/stock.bin
 
+# Live probe only (no erase or write). Simulate remains the default.
+cargo run -p re-honda -- probe --simulate=false --adapter "OpenPort" --unlock
+cargo run -p re-honda -- probe --simulate=false --adapter socketcan:can0 --unlock
+
 # GUI (dark theme default, Simulate mode default)
 cargo run -p re-honda-gui
 ```
@@ -91,7 +97,7 @@ Public SH7058 samples used during development come from community collections su
 ## Safety
 
 - **Dry-run / simulate is the default** in both CLI flash options and the GUI.
-- Programming voltage (pin 12) stays **off** unless explicitly allowed; live path not enabled yet.
+- Programming voltage (pin 12) stays **off** unless explicitly allowed. J2534 can drive it; SocketCAN cannot.
 - Battery voltage is checked before destructive mock sequences (threshold 11.5 V).
 - Stock **backup** is a first-class step before erase when requested.
 - Confirmation for live erase/write should always default to **No** (GUI design + future live path).
@@ -111,8 +117,12 @@ Reflashing can brick an ECU. Use at your own risk. This software is provided wit
 | [docs/04-firmware.md](docs/04-firmware.md) | RWD format |
 | [docs/05-checksum.md](docs/05-checksum.md) | SH7058 checksum |
 | [docs/06-ecu-db.md](docs/06-ecu-db.md) | Profiles & seed/key |
+| [docs/07-diagnostics.md](docs/07-diagnostics.md) | VIN and calibration ID |
+| [docs/08-simulator.md](docs/08-simulator.md) | In-process ECU |
 | [docs/09-gui.md](docs/09-gui.md) | egui workshop UI |
 | [docs/10-safety-logging.md](docs/10-safety-logging.md) | Safety & logging notes |
+| [docs/11-rbr-memory-map.md](docs/11-rbr-memory-map.md) | Crosstour RBR notes |
+| [docs/12-calibration-files.md](docs/12-calibration-files.md) | Reference file hashes |
 
 ---
 

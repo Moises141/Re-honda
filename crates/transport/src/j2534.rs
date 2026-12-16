@@ -17,7 +17,7 @@ use std::ptr;
 const PROTOCOL_CAN: c_ulong = 5;
 const CONNECT_CAN_29BIT_ID: c_ulong = 0x0000_0100;
 const CAN_29BIT_ID: c_ulong = 0x0000_0100;
-const TX_CAN_29BIT_ID: u32 = 0x0000_0100;
+const TX_CAN_29BIT_ID: c_ulong = 0x0000_0100;
 const RX_STATUS_TX_MSG_TYPE: c_ulong = 0x0000_0001;
 const RX_STATUS_BREAK: c_ulong = 0x0000_0004;
 const RX_STATUS_TX_INDICATION: c_ulong = 0x0000_0008;
@@ -97,7 +97,7 @@ impl PassThruMsg {
         }
         let mut m = Self::zeroed();
         m.protocol_id = PROTOCOL_CAN;
-        m.tx_flags = if extended { TX_CAN_29BIT_ID } else { 0 };
+        m.tx_flags = if extended { TX_CAN_29BIT_ID as _ } else { 0 };
         // J2534 CAN: first 4 bytes = CAN ID (big-endian), then data
         m.data[0] = ((id >> 24) & 0xFF) as u8;
         m.data[1] = ((id >> 16) & 0xFF) as u8;

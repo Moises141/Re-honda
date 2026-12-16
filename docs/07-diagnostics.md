@@ -31,4 +31,4 @@ Supporting diagnostic functionality that is useful both before and after a refla
 
 ---
 
-**Status:** Design only. Lower priority than the core flashing path, but still important for safety and usability.
+**Status:** `read_vin` (`0xF190`) and `read_calibration_id` are implemented and covered by mock multi-frame tests. DTC read/clear, live data, and OBD2 modes are not implemented. Nothing here has been run against a vehicle.

@@ -28,8 +28,8 @@ Follow-up optimizations and cleanup items identified after getting the workspace
   *Done: full libloading bind (PROTOCOL_CAN), open/send/recv/filters/pin-12, CLI `adapters` + `probe --simulate=false --adapter`. Untested on hardware until bench harness. GUI live still simulator.*
 - [ ] Add a native confirmation modal (defaulting to No) before live erase in the GUI.  
   *No confirm dialog; erase is still a direct button path (mock only).*
-- [ ] Implement `read_vin()` and `read_calibration_id()` in `crates/diagnostics/src/lib.rs` (currently stubs) and replace the placeholder `assert!(true)` test.  
-  *Returns `Err(Other("… not yet implemented"))` instead of `todo!()`, but still not implemented; test remains a placeholder.*
+- [x] Implement `read_vin()` and `read_calibration_id()` in `crates/diagnostics/src/lib.rs`.  
+  *Done: multi-frame mock tests. DTC and live data are still absent. Not run on a vehicle.*
 
 ## 4. Clippy & Code Hygiene Cleanups
 
@@ -50,6 +50,9 @@ Follow-up optimizations and cleanup items identified after getting the workspace
 - [x] `transport::j2534` scaffold (`J2534Transport`, adapter list/resolve)
 - [x] Wire CLI/GUI to prefer simulator over hand-queued `MockTransport`
 - [x] Complete J2534 `libloading` PassThru open/send/recv (bench validation pending)
+- [x] SocketCAN `CanTransport` for Linux (`socketcan:can0`, `vcan0`, `slcan0`); Windows `open` explains that it needs Linux
+- [x] Erase and dependency check require routine status `0x00` (assumption until a real ECU log)
+- [x] GitHub Actions test workflow (Linux and Windows). Clippy and rustfmt are not in that workflow yet.
 
 ## Already done (compile / workspace path — not part of the list above)
 
@@ -62,6 +65,6 @@ These were fixed so all 10 crates check cleanly; they are **not** substitutes fo
 - [x] GUI progress callback: `Arc<Mutex<ProgressMirror>>` instead of raw `*mut` (satisfies `Send`)
 - [x] `StepStatus: Default` with `#[default] = Idle`
 - [x] CLI top-level `CanFrame` import for `sf_positive`
-- [x] Workspace docs (`docs/01`–`10`), `README`, `ROADMAP` synced
+- [x] Workspace docs (`docs/01`–`12`), `README`, `ROADMAP` synced (2026-12-16)
 
-**Bottom line:** Section 1–4 of this TODO are still **all open**. Next real win is either **§1 EcuSimulator** (unblocks mock dedup) or **§4 hygiene** (quick, low risk).
+**Bottom line:** The simulator, J2534 probe path, SocketCAN probe path, and VIN/calibration reads are in place and untested on hardware. Still open: full-size simulator transfers, GUI background runs, the live-erase confirm dialog, DTC/live data, and the clippy cleanups in §4.
