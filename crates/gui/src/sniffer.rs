@@ -22,6 +22,61 @@ pub enum FrameDir {
     Rx,
 }
 
+
+/// One selectable communication bus.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BusChoice {
+    pub label: String,
+    /// Spec passed to the transport: `sim`, `socketcan:can0`, J2534 name or DLL path.
+    pub spec: String,
+    pub kind: &'static str,
+}
+
+impl BusChoice {
+    pub fn simulator() -> Self {
+        Self {
+            label: "EcuSimulator".into(),
+            spec: "sim".into(),
+            kind: "sim",
+        }
+    }
+}
+
+/// Discover buses the user can receive on.
+pub fn list_buses() -> Vec<BusChoice> {
+    let mut out = vec![BusChoice::simulator()];
+
+    // SocketCAN common names. On Linux, also scan /sys/class/net.
+    let mut ifaces = vec!["can0".to_string(), "vcan0".to_string(), "slcan0".to_string()];
+    if let Ok(entries) = std::fs::read_dir("/sys/class/net") {
+        for ent in entries.flatten() {
+            let name = ent.file_name().to_string_lossy().to_string();
+            let lower = name.to_ascii_lowercase();
+            if lower.starts_with("can") || lower.starts_with("vcan") || lower.starts_with("slcan") {
+                if !ifaces.iter().any(|i| i.eq_ignore_ascii_case(&name)) {
+                    ifaces.push(name);
+                }
+            }
+        }
+    }
+    for iface in ifaces {
+        out.push(BusChoice {
+            label: format!("SocketCAN {iface}"),
+            spec: format!("socketcan:{iface}"),
+            kind: "socketcan",
+        });
+    }
+
+    for a in re_honda_transport::list_adapters() {
+        out.push(BusChoice {
+            label: format!("J2534 {} ({})", a.name, a.vendor),
+            spec: a.path.display().to_string(),
+            kind: "j2534",
+        });
+    }
+    out
+}
+
 impl FrameDir {
     fn as_str(self) -> &'static str {
         match self {
@@ -78,7 +133,8 @@ pub struct SnifferState {
     pub show_uds: bool,
     pub filter: String,
     pub status: String,
-    pub adapter: String,
+    pub buses: Vec<BusChoice>,
+    pub bus_index: usize,
     pub seconds: u32,
     pub live: bool,
     pub auto_export: bool,
@@ -94,7 +150,8 @@ impl Default for SnifferState {
             show_uds: true,
             filter: String::new(),
             status: "Sniffer ready. Start live, load CSV, or use sample frames.".into(),
-            adapter: "socketcan:can0".into(),
+            buses: list_buses(),
+            bus_index: 0,
             seconds: 5,
             live: false,
             auto_export: false,
@@ -106,6 +163,21 @@ impl Default for SnifferState {
 }
 
 impl SnifferState {
+    pub fn selected_bus(&self) -> &BusChoice {
+        self.buses.get(self.bus_index).unwrap_or(&self.buses[0])
+    }
+
+    pub fn refresh_buses(&mut self) {
+        let current = self.selected_bus().spec.clone();
+        self.buses = list_buses();
+        self.bus_index = self
+            .buses
+            .iter()
+            .position(|b| b.spec == current)
+            .unwrap_or(0);
+        self.status = format!("{} buses available", self.buses.len());
+    }
+
     pub fn clear(&mut self) {
         self.frames.clear();
         self.status = "Cleared.".into();
@@ -368,8 +440,19 @@ pub fn show_sniffer(ui: &mut Ui, p: &WorkshopPalette, state: &mut SnifferState) 
                 .desired_width(160.0),
         );
         ui.separator();
-        ui.label("Adapter");
-        ui.add(egui::TextEdit::singleline(&mut state.adapter).desired_width(140.0));
+        ui.label("Bus");
+        let label = state.selected_bus().label.clone();
+        egui::ComboBox::from_id_salt("bus_picker")
+            .selected_text(label)
+            .width(220.0)
+            .show_ui(ui, |ui| {
+                for (i, bus) in state.buses.iter().enumerate() {
+                    ui.selectable_value(&mut state.bus_index, i, &bus.label);
+                }
+            });
+        if ui.button("Refresh").clicked() {
+            state.refresh_buses();
+        }
         ui.label("Sec");
         ui.add(egui::DragValue::new(&mut state.seconds).range(1..=60));
         ui.checkbox(&mut state.auto_export, "Auto-export");
