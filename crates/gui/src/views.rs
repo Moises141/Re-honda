@@ -44,6 +44,7 @@ pub struct ViewActions<'a> {
     pub run_flash: bool,
     pub pick_firmware: bool,
     pub pick_backup_out: bool,
+    pub run_sniff: bool,
     pub probe: &'a mut ProbeState,
     pub backup: &'a mut BackupState,
     pub flash: &'a mut FlashUiState,
@@ -80,7 +81,15 @@ pub fn show_mode(
         Mode::Validate => validate_view(ui, p, actions),
         Mode::Flash => flash_view(ui, p, actions),
         Mode::Database => database_view(ui, p),
-        Mode::Logs => sniffer::show_sniffer(ui, p, actions.sniffer),
+        Mode::Logs => {
+            sniffer::show_sniffer(ui, p, actions.sniffer);
+            ui.add_space(8.0);
+            let label = if actions.busy { "Running…" } else { "Start live sniff" };
+            if ui.add_enabled(!actions.busy, egui::Button::new(label).fill(p.primary)).clicked() {
+                actions.run_sniff = true;
+                actions.sniffer.live = true;
+            }
+        }
     }
 }
 
