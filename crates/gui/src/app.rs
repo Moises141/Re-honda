@@ -1,6 +1,7 @@
 //! Main application shell: top bar, mode rail, stage, log strip.
 
 use crate::session::{self, BackupState, FlashUiState, JobKind, ProbeState, StepStatus, UiEvent};
+use crate::sniffer::SnifferState;
 use crate::theme;
 use crate::views::{self, Mode, ViewActions};
 use eframe::egui;
@@ -17,6 +18,7 @@ pub struct ReHondaApp {
     probe: ProbeState,
     backup: BackupState,
     flash: FlashUiState,
+    sniffer: SnifferState,
     active_job: Option<JobKind>,
     job_rx: Option<Receiver<UiEvent>>,
 }
@@ -38,6 +40,7 @@ impl Default for ReHondaApp {
             probe: ProbeState::default(),
             backup: BackupState::default(),
             flash: FlashUiState::default(),
+            sniffer: SnifferState::default(),
             active_job: None,
             job_rx: None,
         }
@@ -311,6 +314,7 @@ impl eframe::App for ReHondaApp {
                     probe: &mut self.probe,
                     backup: &mut self.backup,
                     flash: &mut self.flash,
+                    sniffer: &mut self.sniffer,
                 };
                 views::show_mode(ui, &p, self.mode, self.simulate, &mut actions);
                 run_probe = actions.run_probe;
