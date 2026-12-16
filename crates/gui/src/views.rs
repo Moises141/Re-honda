@@ -1,6 +1,7 @@
 //! Mode pages wired to library APIs via `session`.
 
 use crate::session::{BackupState, FlashUiState, ProbeState, StepStatus};
+use crate::sniffer::{self, SnifferState};
 use crate::theme::WorkshopPalette;
 use egui::Ui;
 
@@ -46,6 +47,7 @@ pub struct ViewActions<'a> {
     pub probe: &'a mut ProbeState,
     pub backup: &'a mut BackupState,
     pub flash: &'a mut FlashUiState,
+    pub sniffer: &'a mut SnifferState,
 }
 
 pub fn show_mode(
@@ -78,9 +80,7 @@ pub fn show_mode(
         Mode::Validate => validate_view(ui, p, actions),
         Mode::Flash => flash_view(ui, p, actions),
         Mode::Database => database_view(ui, p),
-        Mode::Logs => {
-            ui.label("Session log is in the strip below. Export will be added later.");
-        }
+        Mode::Logs => sniffer::show_sniffer(ui, p, actions.sniffer),
     }
 }
 
