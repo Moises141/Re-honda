@@ -556,12 +556,30 @@ fn run_sniff(req: &SniffRequest, emit: &(dyn Fn(UiEvent) + Send + Sync)) -> Resu
         return Ok(());
     }
 
-    // Live path: SocketCAN only for now. J2534 live sniff stays on the CLI.
-    use re_honda_transport::SocketCanTransport;
-    let mut raw = SocketCanTransport::open_spec(&req.adapter).map_err(|e| e.to_string())?;
+    // Live path: SocketCAN or J2534, chosen by the bus picker.
+    use re_honda_transport::{is_socketcan_spec, J2534Transport, SocketCanTransport};
+    let log = FrameLog::unlimited();
+    if is_socketcan_spec(&req.adapter) {
+        let mut raw = SocketCanTransport::open_spec(&req.adapter).map_err(|e| e.to_string())?;
+        raw.open(&re_honda_transport::ChannelConfig::default())
+            .map_err(|e| e.to_string())?;
+        let mut cap = CapturingTransport::new(raw, log.clone());
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(seconds as u64);
+        while std::time::Instant::now() < deadline {
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            match cap.receive(left.as_millis().min(200) as u32) {
+                Ok(Some(_)) => emit_captured(emit, &log.drain_new()),
+                Ok(None) => emit_captured(emit, &log.drain_new()),
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+        emit(UiEvent::Log(format!("Sniff: {} frames from {}", log.frames().len(), req.adapter)));
+        return Ok(());
+    }
+
+    let mut raw = J2534Transport::open_adapter(&req.adapter).map_err(|e| e.to_string())?;
     raw.open(&re_honda_transport::ChannelConfig::default())
         .map_err(|e| e.to_string())?;
-    let log = FrameLog::unlimited();
     let mut cap = CapturingTransport::new(raw, log.clone());
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(seconds as u64);
     while std::time::Instant::now() < deadline {
