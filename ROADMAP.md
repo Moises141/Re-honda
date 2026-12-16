@@ -86,6 +86,7 @@ This document is the project memory for **what we already built** and **what com
 - [x] Shell: top safety chrome, mode rail, stage, log strip
 - [x] Modes: Probe, Backup, Validate, Flash, ECU database, Logs
 - [x] Wired to library APIs through `session.rs` and `EcuSimulator`
+- [x] Logs tab sniffer prototype (overwrite, changing-byte highlight, UDS decode, CSV load/save)
 - [x] File pickers for firmware and backup paths
 - [ ] Native confirm modal for live erase (default No)
 - [ ] Live adapter picker
