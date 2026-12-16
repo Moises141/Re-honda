@@ -113,6 +113,7 @@ pub enum JobKind {
     Probe,
     Backup,
     Flash,
+    Sniff,
 }
 
 /// Live events streamed from background worker threads to the GUI.
@@ -127,6 +128,14 @@ pub enum UiEvent {
     FlashStep(usize, StepStatus),
     FlashFirmwareSummary(String),
     FlashProgress { pct: f32, block_info: String },
+    /// One captured CAN frame from a live or simulated sniff.
+    Frame {
+        t_ms: u64,
+        tx: bool,
+        id: u32,
+        extended: bool,
+        data: Vec<u8>,
+    },
     Finished { kind: JobKind, error: Option<String> },
 }
 
@@ -478,4 +487,91 @@ mod tests {
             .iter()
             .any(|e| matches!(e, UiEvent::BackupBytes(256))));
     }
+}
+
+
+/// Parameters for a live or simulated sniff.
+#[derive(Clone, Debug)]
+pub struct SniffRequest {
+    pub simulate: bool,
+    pub adapter: String,
+    pub seconds: u32,
+    pub ecu_address: u8,
+}
+
+/// Stream raw frames into the Logs tab. Simulate uses EcuSimulator;
+/// live tries SocketCAN (`can0`, `socketcan:vcan0`, …).
+pub fn spawn_sniff(req: SniffRequest, tx: Sender<UiEvent>, ctx: egui::Context) {
+    std::thread::spawn(move || {
+        let emit = |ev: UiEvent| {
+            let _ = tx.send(ev);
+            ctx.request_repaint();
+        };
+        let err = run_sniff(&req, &emit).err();
+        emit(UiEvent::Finished {
+            kind: JobKind::Sniff,
+            error: err,
+        });
+    });
+}
+
+fn emit_captured(emit: &(dyn Fn(UiEvent) + Send + Sync), frames: &[re_honda_transport::CapturedFrame]) {
+    for f in frames {
+        emit(UiEvent::Frame {
+            t_ms: f.t_ms,
+            tx: matches!(f.direction, re_honda_transport::FrameDirection::Tx),
+            id: f.frame.id,
+            extended: f.frame.is_extended,
+            data: f.frame.data.clone(),
+        });
+    }
+}
+
+fn run_sniff(req: &SniffRequest, emit: &(dyn Fn(UiEvent) + Send + Sync)) -> Result<(), String> {
+    use re_honda_transport::{CanFrame, CapturingTransport, FrameLog};
+    let seconds = req.seconds.clamp(1, 60);
+    emit(UiEvent::Log(format!(
+        "Sniff: {} for {seconds}s",
+        if req.simulate { "EcuSimulator" } else { req.adapter.as_str() }
+    )));
+
+    if req.simulate {
+        let mut sim = open_sim(req.ecu_address, 0x8000, 0x100)?;
+        let log = FrameLog::unlimited();
+        let mut cap = CapturingTransport::new(sim, log.clone());
+        // Kick a couple of frames so the log is not empty even if nobody answers.
+        let id = 0x18DA_00_F1 | ((req.ecu_address as u32) << 8);
+        let _ = cap.send(&CanFrame::extended(id, vec![0x02, 0x10, 0x03]));
+        let _ = cap.receive(50);
+        let _ = cap.send(&CanFrame::extended(id, vec![0x02, 0x3E, 0x00]));
+        let _ = cap.receive(50);
+        // Drain whatever the simulator answered.
+        for _ in 0..8 {
+            if cap.receive(20).ok().flatten().is_none() {
+                break;
+            }
+        }
+        emit_captured(emit, &log.frames());
+        emit(UiEvent::Log(format!("Sniff: {} frames from simulator", log.frames().len())));
+        return Ok(());
+    }
+
+    // Live path: SocketCAN only for now. J2534 live sniff stays on the CLI.
+    use re_honda_transport::SocketCanTransport;
+    let mut raw = SocketCanTransport::open_spec(&req.adapter).map_err(|e| e.to_string())?;
+    raw.open(&re_honda_transport::ChannelConfig::default())
+        .map_err(|e| e.to_string())?;
+    let log = FrameLog::unlimited();
+    let mut cap = CapturingTransport::new(raw, log.clone());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(seconds as u64);
+    while std::time::Instant::now() < deadline {
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        match cap.receive(left.as_millis().min(200) as u32) {
+            Ok(Some(_)) => emit_captured(emit, &log.drain_new()),
+            Ok(None) => emit_captured(emit, &log.drain_new()),
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    emit(UiEvent::Log(format!("Sniff: {} frames from {}", log.frames().len(), req.adapter)));
+    Ok(())
 }
