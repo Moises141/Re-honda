@@ -9,6 +9,7 @@
 
 mod app;
 mod session;
+mod sniffer;
 mod theme;
 mod views;
 
