@@ -121,8 +121,10 @@ Reflashing can brick an ECU. Use at your own risk. This software is provided wit
 | [docs/08-simulator.md](docs/08-simulator.md) | In-process ECU |
 | [docs/09-gui.md](docs/09-gui.md) | egui workshop UI |
 | [docs/10-safety-logging.md](docs/10-safety-logging.md) | Safety & logging notes |
-| [docs/11-rbr-memory-map.md](docs/11-rbr-memory-map.md) | Crosstour RBR notes |
+| [docs/11-rbr-memory-map.md](docs/11-rbr-memory-map.md) | Crosstour flash layout |
 | [docs/12-calibration-files.md](docs/12-calibration-files.md) | Reference file hashes |
+| [docs/13-crosstour-can-bus.md](docs/13-crosstour-can-bus.md) | Crosstour 11-bit CAN survey |
+| [docs/honda_crosstour_2010_v6.dbc](docs/honda_crosstour_2010_v6.dbc) | Starter DBC for that survey |
 
 ---
 

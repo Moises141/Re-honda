@@ -1,5 +1,7 @@
 **Canonical RBR write-up:** [`RBR_Family_Analysis.md`](../RBR_Family_Analysis.md) (root of repo).
 
+The 11-bit body-bus survey is separate: [`13-crosstour-can-bus.md`](13-crosstour-can-bus.md) and [`honda_crosstour_2010_v6.dbc`](honda_crosstour_2010_v6.dbc). Those IDs are not flash addresses.
+
 # 11 — 37805-RBR memory map notes
 
 Source file: `testdata/37805RBR_A570M5__A1609100.rwd`  

@@ -68,7 +68,8 @@ This document is the project memory for **what we already built** and **what com
 - [x] `HondaAlgo1` (parameterized) + Level41 table-driven algos
 - [x] `algorithm_by_id` registry
 - [ ] Seed/key constants verified per part number on car
-- [ ] Crosstour **RBR** real address, memory map, and algo
+- [x] Parked ignition-on CAN survey of the 2010 Crosstour (`docs/13-crosstour-can-bus.md`). Not a flash map, and not a driven log.
+- [ ] Crosstour **RBR** flash addresses, checksum, and seed/key confirmed on the ECU
 - [ ] External JSON/YAML profile packs for community contributions
 
 ### CLI

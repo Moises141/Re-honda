@@ -27,7 +27,9 @@ Primary *development* platform remains **SH7058 (R40)**. RBR is tracked so Cross
 |------|------|--------|
 | Stock RWD | `testdata/37805RBR_A570M5__A1609100.rwd` | ~1.97 MB; valid `0x5A` container |
 | Decrypted payload | `testdata/37805-RBR-A570.dec.bin` | 1 966 080 bytes; key `0d527e` |
-| Component notes | `docs/11-rbr-memory-map.md` | Detailed map / Ghidra notes |
+| Component notes | `docs/11-rbr-memory-map.md` | Flash layout / Ghidra notes |
+| Parked CAN survey | `docs/13-crosstour-can-bus.md` | 11-bit body bus, ignition on, engine off |
+| Starter DBC | `docs/honda_crosstour_2010_v6.dbc` | Signal layout from that survey |
 | ecu-db profiles | `crates/ecu-db` | `37805-RBR-A570`, `37805-RBR` |
 
 ---
