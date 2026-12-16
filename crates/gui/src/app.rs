@@ -387,9 +387,10 @@ impl eframe::App for ReHondaApp {
             } else if run_sniff {
                 self.sniffer.frames.clear();
                 self.sniffer.live = true;
+                let bus = self.sniffer.selected_bus().clone();
                 self.push_log(format!(
                     "Sniff start · {} · {}s",
-                    if self.simulate { "simulate" } else { self.sniffer.adapter.as_str() },
+                    bus.label,
                     self.sniffer.seconds
                 ));
                 let (tx, rx) = mpsc::channel();
@@ -397,8 +398,8 @@ impl eframe::App for ReHondaApp {
                 self.job_rx = Some(rx);
                 session::spawn_sniff(
                     session::SniffRequest {
-                        simulate: self.simulate,
-                        adapter: self.sniffer.adapter.clone(),
+                        simulate: bus.kind == "sim" || self.simulate,
+                        adapter: bus.spec.clone(),
                         seconds: self.sniffer.seconds,
                         ecu_address: self.probe.ecu_address,
                     },
