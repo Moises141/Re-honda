@@ -107,6 +107,9 @@ impl ReHondaApp {
                     self.flash.progress_pct = pct;
                     self.flash.block_info = block_info;
                 }
+                UiEvent::Frame { t_ms, tx, id, extended, data } => {
+                    self.sniffer.append_live(t_ms, tx, id, extended, data);
+                }
                 UiEvent::Finished { kind, error } => {
                     if let Some(err) = error {
                         match kind {
@@ -122,7 +125,14 @@ impl ReHondaApp {
                                 self.flash.last_error = Some(err.clone());
                                 self.push_log(format!("Flash error: {err}"));
                             }
+                            JobKind::Sniff => {
+                                self.push_log(format!("Sniff error: {err}"));
+                            }
                         }
+                    }
+                    if matches!(kind, JobKind::Sniff) {
+                        self.sniffer.live = false;
+                        self.sniffer.maybe_auto_export();
                     }
                     finished = true;
                 }
@@ -296,6 +306,7 @@ impl eframe::App for ReHondaApp {
         let mut run_flash = false;
         let mut pick_firmware = false;
         let mut pick_backup_out = false;
+        let mut run_sniff = false;
 
         egui::CentralPanel::default()
             .frame(
@@ -311,6 +322,7 @@ impl eframe::App for ReHondaApp {
                     run_flash: false,
                     pick_firmware: false,
                     pick_backup_out: false,
+                    run_sniff: false,
                     probe: &mut self.probe,
                     backup: &mut self.backup,
                     flash: &mut self.flash,
@@ -322,6 +334,7 @@ impl eframe::App for ReHondaApp {
                 run_flash = actions.run_flash;
                 pick_firmware = actions.pick_firmware;
                 pick_backup_out = actions.pick_backup_out;
+                run_sniff = actions.run_sniff;
             });
 
         // File dialogs (native)
@@ -371,6 +384,27 @@ impl eframe::App for ReHondaApp {
                 self.active_job = Some(JobKind::Backup);
                 self.job_rx = Some(rx);
                 session::spawn_backup(self.backup.clone(), tx, ctx.clone());
+            } else if run_sniff {
+                self.sniffer.frames.clear();
+                self.sniffer.live = true;
+                self.push_log(format!(
+                    "Sniff start · {} · {}s",
+                    if self.simulate { "simulate" } else { self.sniffer.adapter.as_str() },
+                    self.sniffer.seconds
+                ));
+                let (tx, rx) = mpsc::channel();
+                self.active_job = Some(JobKind::Sniff);
+                self.job_rx = Some(rx);
+                session::spawn_sniff(
+                    session::SniffRequest {
+                        simulate: self.simulate,
+                        adapter: self.sniffer.adapter.clone(),
+                        seconds: self.sniffer.seconds,
+                        ecu_address: self.probe.ecu_address,
+                    },
+                    tx,
+                    ctx.clone(),
+                );
             } else if run_flash {
                 self.flash.last_error = None;
                 self.flash.progress_pct = 0.0;
