@@ -40,7 +40,8 @@ Personal / stretch target: **2010 Crosstour 3.5 V6** (`37820-RBR` / `37805-RBR` 
 | GUI (`re-honda-gui`, egui, dark/light) | Yes (wired to same library APIs) |
 | J2534 / PassThru | CLI probe; **untested on hardware** |
 | SocketCAN | CLI probe on Linux (`can0`, `vcan0`); **untested on hardware** |
-| GS-USB / SLCAN | In tree; live open is not enabled yet |
+| SLCAN | GUI live sniff (listen-only), build with `--features hw-slcan`; **untested on hardware** |
+| GS-USB | In tree; live open is not enabled yet |
 | Crosstour RBR full support | **Not yet** (do not flash RBR images) |
 
 ---

@@ -536,7 +536,7 @@ fn run_sniff(req: &SniffRequest, emit: &(dyn Fn(UiEvent) + Send + Sync)) -> Resu
     )));
 
     if req.simulate {
-        let mut sim = open_sim(req.ecu_address, 0x8000, 0x100)?;
+        let sim = open_sim(req.ecu_address, 0x8000, 0x100)?;
         let log = FrameLog::unlimited();
         let mut cap = CapturingTransport::new(sim, log.clone());
         // Kick a couple of frames so the log is not empty even if nobody answers.
@@ -556,40 +556,57 @@ fn run_sniff(req: &SniffRequest, emit: &(dyn Fn(UiEvent) + Send + Sync)) -> Resu
         return Ok(());
     }
 
-    // Live path: SocketCAN or J2534, chosen by the bus picker.
-    use re_honda_transport::{is_socketcan_spec, J2534Transport, SocketCanTransport};
-    let log = FrameLog::unlimited();
-    if is_socketcan_spec(&req.adapter) {
-        let mut raw = SocketCanTransport::open_spec(&req.adapter).map_err(|e| e.to_string())?;
-        raw.open(&re_honda_transport::ChannelConfig::default())
-            .map_err(|e| e.to_string())?;
-        let mut cap = CapturingTransport::new(raw, log.clone());
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(seconds as u64);
-        while std::time::Instant::now() < deadline {
-            let left = deadline.saturating_duration_since(std::time::Instant::now());
-            match cap.receive(left.as_millis().min(200) as u32) {
-                Ok(Some(_)) => emit_captured(emit, &log.drain_new()),
-                Ok(None) => emit_captured(emit, &log.drain_new()),
-                Err(e) => return Err(e.to_string()),
-            }
-        }
-        emit(UiEvent::Log(format!("Sniff: {} frames from {}", log.frames().len(), req.adapter)));
-        return Ok(());
+    // Live path: SLCAN, SocketCAN or J2534, chosen by the bus picker.
+    use re_honda_transport::{
+        is_socketcan_spec, CanFilter, J2534Transport, SlcanTransport, SocketCanTransport,
+    };
+    let config = ChannelConfig::default();
+
+    if let Some(port) = req.adapter.strip_prefix("slcan:") {
+        let mut bus = SlcanTransport::open(port).map_err(|e| e.to_string())?;
+        bus.set_listen_only(true);
+        bus.open(&config).map_err(|e| e.to_string())?;
+        return pump_sniff(bus, seconds, &req.adapter, emit);
     }
 
-    let mut raw = J2534Transport::open_adapter(&req.adapter).map_err(|e| e.to_string())?;
-    raw.open(&re_honda_transport::ChannelConfig::default())
-        .map_err(|e| e.to_string())?;
-    let mut cap = CapturingTransport::new(raw, log.clone());
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(seconds as u64);
-    while std::time::Instant::now() < deadline {
-        let left = deadline.saturating_duration_since(std::time::Instant::now());
-        match cap.receive(left.as_millis().min(200) as u32) {
-            Ok(Some(_)) => emit_captured(emit, &log.drain_new()),
-            Ok(None) => emit_captured(emit, &log.drain_new()),
-            Err(e) => return Err(e.to_string()),
-        }
+    if is_socketcan_spec(&req.adapter) {
+        let mut bus = SocketCanTransport::open_spec(&req.adapter).map_err(|e| e.to_string())?;
+        bus.open(&config).map_err(|e| e.to_string())?;
+        return pump_sniff(bus, seconds, &req.adapter, emit);
     }
-    emit(UiEvent::Log(format!("Sniff: {} frames from {}", log.frames().len(), req.adapter)));
+
+    let mut bus = J2534Transport::open_adapter(&req.adapter).map_err(|e| e.to_string())?;
+    bus.open(&config).map_err(|e| e.to_string())?;
+    bus.set_filters(&[CanFilter {
+        id: 0,
+        mask: 0,
+        is_extended: true,
+    }])
+    .map_err(|e| e.to_string())?;
+    pump_sniff(bus, seconds, &req.adapter, emit)
+}
+
+fn pump_sniff<T: CanTransport>(
+    bus: T,
+    seconds: u32,
+    name: &str,
+    emit: &(dyn Fn(UiEvent) + Send + Sync),
+) -> Result<(), String> {
+    use re_honda_transport::{CapturingTransport, FrameLog};
+    use std::time::{Duration, Instant};
+
+    let log = FrameLog::unlimited();
+    let mut cap = CapturingTransport::new(bus, log.clone());
+    let deadline = Instant::now() + Duration::from_secs(u64::from(seconds));
+    while Instant::now() < deadline {
+        let left = deadline.saturating_duration_since(Instant::now());
+        cap.receive(left.as_millis().min(200) as u32)
+            .map_err(|e| e.to_string())?;
+        emit_captured(emit, &log.drain_new());
+    }
+    emit(UiEvent::Log(format!(
+        "Sniff: {} frames from {name}",
+        log.frames().len()
+    )));
     Ok(())
 }

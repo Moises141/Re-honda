@@ -10,7 +10,7 @@ default = []
 # Hardware feature gate for gs_usb.rs; add `gs_usb = { version = "0.1", optional = true }`
 # and set `hw-gs-usb = ["dep:gs_usb"]` when crates.io/libusb is available.
 hw-gs-usb = []
-hw-slcan = []
+hw-slcan = ["dep:serialport"]
 
 [dependencies]
 anyhow.workspace = true
@@ -18,6 +18,7 @@ anyhow.workspace = true
 tracing.workspace = true
 serde = { workspace = true, features = ["derive"] }
 libloading = "0.8"
+serialport = { version = "4", default-features = false, optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 socketcan = { version = "4.0", default-features = false }

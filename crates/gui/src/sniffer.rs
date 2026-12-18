@@ -67,6 +67,14 @@ pub fn list_buses() -> Vec<BusChoice> {
         });
     }
 
+    for port in re_honda_transport::list_serial_ports() {
+        out.push(BusChoice {
+            label: format!("SLCAN {port}"),
+            spec: format!("slcan:{port}"),
+            kind: "slcan",
+        });
+    }
+
     for a in re_honda_transport::list_adapters() {
         out.push(BusChoice {
             label: format!("J2534 {} ({})", a.name, a.vendor),
@@ -114,7 +122,7 @@ impl SniffFrame {
 
     fn csv_line(&self) -> String {
         format!(
-            "{},{},{},{},{}",
+            "{},{},0x{:X},{},{}",
             self.t_ms,
             self.direction.as_str(),
             self.id,
@@ -244,25 +252,29 @@ impl SnifferState {
 
     fn visible(&self) -> Vec<(usize, &SniffFrame, Option<&[u8]>)> {
         let filter = self.filter.trim().to_ascii_lowercase();
-        let mut last: HashMap<u32, &[u8]> = HashMap::new();
-        let mut rows = Vec::new();
+        let mut last: HashMap<(u32, bool), &[u8]> = HashMap::new();
+        let mut source: Vec<(usize, &SniffFrame, Option<&[u8]>)> = self
+            .frames
+            .iter()
+            .enumerate()
+            .map(|(i, f)| {
+                let prev = last.insert((f.id, f.extended), f.data.as_slice());
+                (i, f, prev)
+            })
+            .collect();
 
-        let source: Vec<(usize, &SniffFrame)> = if self.overwrite {
-            let mut by_id: HashMap<u32, (usize, &SniffFrame)> = HashMap::new();
-            for (i, f) in self.frames.iter().enumerate() {
-                by_id.insert(f.id, (i, f));
+        if self.overwrite {
+            let mut by_id = HashMap::new();
+            for row in source {
+                by_id.insert((row.1.id, row.1.extended), row);
             }
-            let mut v: Vec<_> = by_id.into_values().collect();
-            v.sort_by_key(|(i, _)| *i);
-            v
-        } else {
-            self.frames.iter().enumerate().collect()
-        };
+            source = by_id.into_values().collect();
+            source.sort_by_key(|(i, _, _)| *i);
+        }
 
-        for (i, f) in source {
-            let prev = last.get(&f.id).copied();
+        let mut rows = Vec::new();
+        for (i, f, prev) in source {
             let changed = prev.map(|p| p != f.data.as_slice()).unwrap_or(true);
-            last.insert(f.id, f.data.as_slice());
 
             if self.changing_only && !changed {
                 continue;
@@ -345,8 +357,11 @@ fn parse_csv_line(line: &str) -> Option<SniffFrame> {
     };
     let id = parse_id(parts[2].trim())?;
     let extended = parts[3].trim() == "1" || parts[3].trim().eq_ignore_ascii_case("true");
+    if id > if extended { 0x1FFF_FFFF } else { 0x7FF } {
+        return None;
+    }
     let hex = parts[4].trim().replace(' ', "");
-    if hex.len() % 2 != 0 {
+    if !hex.is_ascii() || hex.len() % 2 != 0 || hex.len() > 16 {
         return None;
     }
     let mut data = Vec::with_capacity(hex.len() / 2);
@@ -363,8 +378,11 @@ fn parse_csv_line(line: &str) -> Option<SniffFrame> {
 }
 
 fn parse_id(s: &str) -> Option<u32> {
-    let s = s.trim().trim_start_matches("0x").trim_start_matches("0X");
-    u32::from_str_radix(s, 16).ok().or_else(|| s.parse().ok())
+    let s = s.trim();
+    if let Some(hex) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+        return u32::from_str_radix(hex, 16).ok();
+    }
+    s.parse().ok().or_else(|| u32::from_str_radix(s, 16).ok())
 }
 
 fn sample_frames() -> Vec<SniffFrame> {
@@ -575,10 +593,34 @@ mod tests {
 
     #[test]
     fn csv_round_trip() {
-        let frames = sample_frames();
-        let line = frames[0].csv_line();
-        let parsed = parse_csv_line(&line).unwrap();
-        assert_eq!(parsed.id, 0x18DA0EF1);
-        assert_eq!(parsed.data, vec![0x02, 0x10, 0x03]);
+        for frame in sample_frames() {
+            let parsed = parse_csv_line(&frame.csv_line()).unwrap();
+            assert_eq!(parsed.id, frame.id);
+            assert_eq!(parsed.extended, frame.extended);
+            assert_eq!(parsed.data, frame.data);
+        }
+    }
+
+    #[test]
+    fn loads_decimal_ids_from_older_saves() {
+        assert_eq!(parse_csv_line("1,RX,380,0,00").unwrap().id, 0x17C);
+        assert_eq!(parse_csv_line("1,RX,416943857,1,00").unwrap().id, 0x18DA0EF1);
+    }
+
+    #[test]
+    fn rejects_malformed_rows_without_panicking() {
+        assert!(parse_csv_line("1,RX,0x17C,0,a€").is_none());
+        assert!(parse_csv_line("1,RX,0x800,0,00").is_none());
+        assert!(parse_csv_line("1,RX,0x17C,0,000000000000000000").is_none());
+    }
+
+    #[test]
+    fn overwrite_mode_keeps_previous_payload_for_highlighting() {
+        let mut state = SnifferState::default();
+        state.overwrite = true;
+        let rows = state.visible();
+        let (_, frame, prev) = rows.iter().find(|r| r.1.id == 0x17C).unwrap();
+        assert_eq!(frame.t_ms, 110);
+        assert_eq!(prev.unwrap()[7], 0x08);
     }
 }
