@@ -393,6 +393,12 @@ impl eframe::App for ReHondaApp {
                     bus.label,
                     self.sniffer.seconds
                 ));
+                if self.simulate && bus.kind != "sim" {
+                    self.push_log(format!(
+                        "Simulate mode is on: using EcuSimulator, not {}. Switch to LIVE to sniff it.",
+                        bus.label
+                    ));
+                }
                 let (tx, rx) = mpsc::channel();
                 self.active_job = Some(JobKind::Sniff);
                 self.job_rx = Some(rx);

@@ -27,5 +27,8 @@ re-honda-ecu-db = { path = "../ecu-db" }
 re-honda-checksum = { path = "../checksum" }
 re-honda-simulator = { path = "../simulator" }
 
+[features]
+hw-slcan = ["re-honda-transport/hw-slcan"]
+
 [dev-dependencies]
 pretty_assertions.workspace = true
